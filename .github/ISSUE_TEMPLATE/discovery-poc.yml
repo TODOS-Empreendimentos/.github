@@ -1,0 +1,46 @@
+name: 🧪 Discovery / PoC (IA & Automação)
+description: Experimento técnico, teste de prompt/modelo ou prova de conceito com timebox definido.
+title: "[POC]: "
+labels: ["discovery"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use este template para **investigações e PoCs** que têm incerteza técnica. Toda PoC precisa de **timebox** e critério de **Go / No-Go**.
+
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: 💡 Hipótese a Validar
+      description: O que queremos descobrir ou provar com este experimento?
+      placeholder: "Ex.: Validar se o agente consegue extrair dados do OpenMetadata com latência < 3s."
+    validations:
+      required: true
+
+  - type: input
+    id: timebox
+    attributes:
+      label: ⏱️ Timebox Máximo
+      description: Quanto tempo investir antes de parar e decidir o próximo passo?
+      placeholder: "Ex.: 2 dias (16h)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: success_criteria
+    attributes:
+      label: 🎯 Critério de Sucesso (Go / No-Go)
+      description: Qual resultado define se seguimos para produção ou descartamos?
+      placeholder: "Ex.: Acurácia >= 85% em 20 casos de teste e custo médio < $0.02 por execução."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: finops_lgpd
+    attributes:
+      label: 🛡️ Checklist FinOps & LGPD
+      options:
+        - label: Dados usados no teste estão anonimizados/sintéticos (zero PII real)
+          required: true
+        - label: Custo estimado de APIs/LLMs está controlado para o experimento
+          required: false

@@ -1,0 +1,39 @@
+name: 🐛 Bug / Incidente
+description: Algo quebrou ou está se comportando de forma inesperada.
+title: "[BUG]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Atenção:** Remova tokens, senhas e dados pessoais (CPF, e-mail, telefone) de logs e prints antes de enviar.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: ❌ O que está acontecendo vs. O que era esperado
+      description: Descreva o erro atual e o comportamento correto.
+      placeholder: "Atual: API retorna 500 ao consultar filiado.\nEsperado: Retornar 200 com o resumo."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 🔁 Como reproduzir / Logs relevantes
+      description: Passos, payload de exemplo (sanitizado) ou stack trace.
+      placeholder: "1. Enviar POST /v1/agent/run...\n2. Erro observado: TimeoutError..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 🚨 Severidade
+      options:
+        - P0 - Crítico (Produção parada / Impacto imediato)
+        - P1 - Alto (Funcionalidade principal degradada)
+        - P2 - Médio (Tem contorno, corrigir na Sprint)
+        - P3 - Baixo (Cosmético ou impacto mínimo)
+    validations:
+      required: true

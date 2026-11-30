@@ -1,0 +1,54 @@
+name: 🚀 Feature / Entrega
+description: Nova funcionalidade, agente, endpoint ou automação para produção.
+title: "[FEAT]: "
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Template padrão da equipe de **IA & Automações (TEC TODOS)**.
+        > **Regra LGPD:** Nunca cole dados pessoais (PII), tokens ou segredos reais aqui.
+
+  - type: textarea
+    id: objective
+    attributes:
+      label: 🎯 Objetivo e Contexto
+      description: O que precisa ser construído e qual problema de negócio resolve?
+      placeholder: "Ex.: Criar endpoint para resumir histórico do filiado usando Bedrock Claude Haiku."
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: ✅ Critérios de Aceite (Definition of Done)
+      description: O que precisa ser verdade para considerarmos esta tarefa pronta?
+      value: |
+        - [ ] Implementação concluída seguindo os padrões do repositório
+        - [ ] Testes automatizados / validação real em terminal executados
+        - [ ] Sem PII bruta em prompts/logs e sem segredos hardcoded
+    validations:
+      required: true
+
+  - type: dropdown
+    id: size
+    attributes:
+      label: 📏 Tamanho Estimado (T-Shirt)
+      description: Se for XL, quebre esta issue em tarefas menores antes da Sprint.
+      options:
+        - XS (algumas horas)
+        - S (1 dia)
+        - M (2 a 3 dias)
+        - L (1 semana)
+        - XL (quebrar antes de puxar)
+    validations:
+      required: false
+
+  - type: input
+    id: dependencies
+    attributes:
+      label: 🔗 Dependências / Repositórios Relacionados
+      description: Depende de outro repo, acesso AWS, ou outra issue?
+      placeholder: "Ex.: Depende de #12 ou acesso ao bucket S3 de homologação"
+    validations:
+      required: false
