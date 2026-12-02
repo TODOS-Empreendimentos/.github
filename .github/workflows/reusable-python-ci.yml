@@ -1,0 +1,73 @@
+name: Reusable Python CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to install via uv"
+        required: false
+        type: string
+        default: "3.12"
+      min-coverage:
+        description: "Minimum pytest coverage threshold (0 to skip)"
+        required: false
+        type: string
+        default: "70"
+      pytest-args:
+        description: "Arguments passed to pytest"
+        required: false
+        type: string
+        default: "tests -v"
+      run-mkdocs:
+        description: "Run mkdocs build --strict"
+        required: false
+        type: boolean
+        default: false
+      working-directory:
+        description: "Working directory for Python commands"
+        required: false
+        type: string
+        default: "."
+
+jobs:
+  python-ci:
+    name: Python Lint, Format & Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ inputs.python-version }}
+        run: uv python install "${{ inputs.python-version }}"
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Ruff lint check
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Run pytest
+        env:
+          MIN_COVERAGE: ${{ inputs.min-coverage }}
+          PYTEST_ARGS: ${{ inputs.pytest-args }}
+        run: |
+          if [ "$MIN_COVERAGE" != "0" ]; then
+            uv run pytest $PYTEST_ARGS --cov --cov-fail-under="$MIN_COVERAGE"
+          else
+            uv run pytest $PYTEST_ARGS
+          fi
+
+      - name: MkDocs strict build
+        if: ${{ inputs.run-mkdocs }}
+        run: uvx --with mkdocs-material --with pymdown-extensions mkdocs build --strict

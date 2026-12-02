@@ -1,0 +1,77 @@
+name: Reusable AWS ECS Deploy (Promote Artifact)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "GitHub Environment name (e.g. hml, prd)"
+        required: true
+        type: string
+      aws-region:
+        description: "AWS region for ECS"
+        required: false
+        type: string
+        default: "us-east-1"
+      ecs-cluster:
+        description: "Amazon ECS cluster name"
+        required: true
+        type: string
+      ecs-service:
+        description: "Amazon ECS service name"
+        required: true
+        type: string
+      container-name:
+        description: "Container name inside the ECS task definition"
+        required: true
+        type: string
+      image-uri:
+        description: "Immutable ECR image URI to deploy (no rebuild)"
+        required: true
+        type: string
+    secrets:
+      AWS_ROLE_ARN:
+        description: "IAM Role ARN assumed via GitHub OIDC for ECS deploy"
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy to ECS (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ inputs.aws-region }}
+
+      - name: Download current ECS task definition
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services \
+            --cluster "${{ inputs.ecs-cluster }}" \
+            --services "${{ inputs.ecs-service }}" \
+            --query "services[0].taskDefinition" \
+            --output text)
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_DEF_ARN" \
+            --query "taskDefinition" \
+            > task-definition.json
+
+      - name: Render ECS task definition with immutable image
+        id: render-task
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ inputs.container-name }}
+          image: ${{ inputs.image-uri }}
+
+      - name: Deploy task definition and wait for stability
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-task.outputs.task-definition }}
+          service: ${{ inputs.ecs-service }}
+          cluster: ${{ inputs.ecs-cluster }}
+          wait-for-service-stability: true

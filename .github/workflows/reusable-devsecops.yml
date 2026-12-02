@@ -1,0 +1,88 @@
+name: Reusable DevSecOps Gate
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to install via uv"
+        required: false
+        type: string
+        default: "3.12"
+      run-gitleaks:
+        description: "Run Gitleaks secret scanner"
+        required: false
+        type: boolean
+        default: true
+      run-bandit:
+        description: "Run Ruff Bandit SAST rules (--select S)"
+        required: false
+        type: boolean
+        default: true
+      run-pip-audit:
+        description: "Run pip-audit vulnerability scan"
+        required: false
+        type: boolean
+        default: true
+      generate-sbom:
+        description: "Generate CycloneDX SBOM artifact"
+        required: false
+        type: boolean
+        default: true
+      working-directory:
+        description: "Working directory for Python commands"
+        required: false
+        type: string
+        default: "."
+
+jobs:
+  devsecops:
+    name: DevSecOps (Secrets, SAST, SCA & SBOM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scanner
+        if: ${{ inputs.run-gitleaks }}
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        if: ${{ inputs.run-bandit || inputs.run-pip-audit || inputs.generate-sbom }}
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ inputs.python-version }}
+        if: ${{ inputs.run-bandit || inputs.run-pip-audit || inputs.generate-sbom }}
+        run: uv python install "${{ inputs.python-version }}"
+
+      - name: Install dependencies
+        if: ${{ inputs.run-bandit || inputs.run-pip-audit || inputs.generate-sbom }}
+        run: uv sync --dev
+
+      - name: Run Bandit SAST (Ruff S)
+        if: ${{ inputs.run-bandit }}
+        run: uv run ruff check . --select S
+
+      - name: Run Python SCA (pip-audit)
+        if: ${{ inputs.run-pip-audit }}
+        run: uv run pip-audit
+
+      - name: Generate CycloneDX SBOM
+        if: ${{ inputs.generate-sbom }}
+        run: uvx cyclonedx-py environment -o sbom-backend.cdx.json
+
+      - name: Upload SBOM artifact
+        if: ${{ inputs.generate-sbom }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-backend-cyclonedx
+          path: ${{ inputs.working-directory }}/sbom-backend.cdx.json
+          retention-days: 30

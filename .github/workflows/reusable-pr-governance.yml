@@ -1,0 +1,79 @@
+name: Reusable PR Governance
+
+on:
+  workflow_call:
+    inputs:
+      require-issue-link:
+        description: "Require PR body or GitHub closing reference to link an issue"
+        required: false
+        type: boolean
+        default: true
+      require-conventional-title:
+        description: "Require PR title to follow Conventional Commits"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  pr-governance:
+    name: PR Governance (Conventional Title & Issue Link)
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Validate PR title and issue link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          REQUIRE_TITLE: ${{ inputs.require-conventional-title }}
+          REQUIRE_ISSUE: ${{ inputs.require-issue-link }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          if os.environ.get("REQUIRE_TITLE") == "true":
+              title = os.environ.get("PR_TITLE", "")
+              pattern = r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+"
+              if not re.match(pattern, title):
+                  print(f"ERROR: PR title must follow Conventional Commits: {title!r}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"OK: Conventional Commit title verified: {title}")
+
+          if os.environ.get("REQUIRE_ISSUE") == "true":
+              body = os.environ.get("PR_BODY", "")
+              body_match = re.search(r"(Closes|Fixes|Resolves)\s+(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#\d+", body, re.IGNORECASE)
+              has_closing_ref = False
+              pr_num = os.environ.get("PR_NUMBER")
+              repo = os.environ.get("REPO", "")
+              if pr_num and "/" in repo:
+                  owner, name = repo.split("/", 1)
+                  q = """
+                  query($owner: String!, $name: String!, $num: Int!) {
+                    repository(owner: $owner, name: $name) {
+                      pullRequest(number: $num) {
+                        closingIssuesReferences(first: 5) { totalCount }
+                      }
+                    }
+                  }
+                  """
+                  r = subprocess.run(
+                      ["gh", "api", "graphql", "-f", f"query={q}", "-f", f"owner={owner}", "-f", f"name={name}", "-F", f"num={pr_num}"],
+                      capture_output=True, text=True
+                  )
+                  if r.returncode == 0:
+                      data = json.loads(r.stdout)
+                      cnt = (((data.get("data") or {}).get("repository") or {}).get("pullRequest") or {}).get("closingIssuesReferences", {}).get("totalCount", 0)
+                      has_closing_ref = cnt > 0
+
+              if not (body_match or has_closing_ref):
+                  print("ERROR: PR must link an issue (e.g. 'Closes #123').", file=sys.stderr)
+                  sys.exit(1)
+              print("OK: Linked issue verified.")
+          PY

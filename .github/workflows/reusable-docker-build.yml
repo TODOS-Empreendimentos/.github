@@ -1,0 +1,89 @@
+name: Reusable Docker Build (Immutable Artifact)
+
+on:
+  workflow_call:
+    inputs:
+      aws-region:
+        description: "AWS region for ECR"
+        required: false
+        type: string
+        default: "us-east-1"
+      ecr-repository:
+        description: "Target Amazon ECR repository name"
+        required: true
+        type: string
+      dockerfile:
+        description: "Path to Dockerfile"
+        required: false
+        type: string
+        default: "Dockerfile"
+      context:
+        description: "Docker build context path"
+        required: false
+        type: string
+        default: "."
+      trivy-severity:
+        description: "Trivy severities that fail the build"
+        required: false
+        type: string
+        default: "CRITICAL,HIGH"
+    secrets:
+      AWS_ROLE_ARN:
+        description: "IAM Role ARN assumed via GitHub OIDC for ECR push"
+        required: true
+    outputs:
+      image_uri:
+        description: "Immutable ECR image URI tagged with commit SHA"
+        value: ${{ jobs.build.outputs.image_uri }}
+      image_tag:
+        description: "Commit SHA image tag"
+        value: ${{ jobs.build.outputs.image_tag }}
+
+jobs:
+  build:
+    name: Build, Scan (Trivy) & Push Immutable Image
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_uri: ${{ steps.meta.outputs.image_uri }}
+      image_tag: ${{ github.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ inputs.aws-region }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Compute immutable image URI
+        id: meta
+        run: |
+          URI="${{ steps.login-ecr.outputs.registry }}/${{ inputs.ecr-repository }}:${{ github.sha }}"
+          echo "image_uri=$URI" >> "$GITHUB_OUTPUT"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f "${{ inputs.dockerfile }}" \
+            -t "${{ steps.meta.outputs.image_uri }}" \
+            "${{ inputs.context }}"
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image_uri }}
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: ${{ inputs.trivy-severity }}
+
+      - name: Push immutable image to ECR
+        run: docker push "${{ steps.meta.outputs.image_uri }}"
