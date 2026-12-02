@@ -17,7 +17,7 @@ Este guia padroniza o fluxo de trabalho da equipe de **IA & Automações** nos r
 
 ## 🏃 Fluxo de Sprints (Ciclos de 2 Semanas)
 
-Todas as tarefas dos repositórios do time são centralizadas no **GitHub Projects** da organização (`AI & Automations — Squad Hub`).
+Todas as tarefas dos repositórios do time são centralizadas no **GitHub Projects** da organização ([Soluções Inteligentes](https://github.com/orgs/TODOS-Empreendimentos/projects/6)).
 
 1. **Triage / Backlog:** Toda nova demanda entra via Issue usando os templates padrão (`Feature`, `Discovery / PoC` ou `Bug`) com status inicial `Backlog`.
 2. **Refinement:** Itens priorizados recebem estimativa (`XS` a `L` — itens `XL` devem ser quebrados) e avançam para `Ready`.
@@ -44,6 +44,13 @@ Use sempre o formato `<tipo>/<issue>-<descricao-curta>`:
 - `refactor:` refatoração sem mudança de comportamento
 - `test:` adição ou ajuste de testes
 - `chore:` manutenção, CI, dependências
+
+---
+
+## 🚀 Padrão de CI/CD e Promoção para Produção (Alinhamento DevOps)
+
+- **Separação Build vs. Deploy (GitHub Actions):** manter workflows de **Build (CI)** separados dos workflows de **Deploy (CD)** (*build once, deploy anywhere*). O Build valida testes/segurança e publica um artefato imutável (imagem Docker taggeada com SHA no ECR ou pacote versionado); o Deploy apenas promove esse artefato exato para HML/PRD, permitindo rollback rápido sem rebuild.
+- **Testes/HML vs. Produção (Cognito & Terraform):** em ambientes de **testes, homologação ou PoC**, a equipe pode usar **Amazon Cognito** de forma ágil para validação; na promoção para **produção (PRD)**, o provisionamento via **Terraform** (IaC versionado, zero *ClickOps*) é obrigatório.
 
 ---
 
